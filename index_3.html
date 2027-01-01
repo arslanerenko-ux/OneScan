@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OneScan</title>
+<style>
+:root{--bg:#07110d;--card:#0f1f19;--line:#1f3a2f;--text:#eafff4;--mute:#9dbdad;--accent:#3ee58f}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+a{color:var(--accent)}
+section,nav,header,footer{max-width:900px;margin:auto;padding:48px 20px}
+nav{display:flex;justify-content:space-between;align-items:center;padding-block:18px;font-weight:700}
+nav a{text-decoration:none;margin-left:16px}
+header{text-align:center;animation:rise .8s ease both}
+h1{font-size:clamp(2.2rem,8vw,4rem);line-height:1.1;margin:24px 0 12px}
+h1 span{background:linear-gradient(90deg,#3ee58f,#7ad7ff,#3ee58f);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 5s linear infinite}
+.lead,.mute{color:var(--mute)}
+.barcode{position:relative;width:220px;height:110px;margin:auto;border-radius:12px;background:repeating-linear-gradient(90deg,#eafff4 0 4px,#07110d 4px 8px,#eafff4 8px 10px,#07110d 10px 17px);border:12px solid #eafff4}
+.barcode::after{content:"";position:absolute;left:-24px;right:-24px;height:3px;background:var(--accent);box-shadow:0 0 18px 5px var(--accent);animation:scan 2.2s ease-in-out infinite alternate}
+.cta,button{display:inline-block;font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 22px;background:var(--accent);color:#04130c;cursor:pointer;text-decoration:none;transition:transform .2s,box-shadow .2s}
+.cta:hover,button:hover{transform:translateY(-2px);box-shadow:0 8px 24px #3ee58f55}
+input,textarea{font:inherit;width:100%;padding:12px;margin:10px 0;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.grid .card{transition:transform .25s,border-color .25s}
+.grid .card:hover{transform:translateY(-6px);border-color:var(--accent)}
+#out:not(:empty){margin-top:16px;border-top:1px solid var(--line);animation:rise .4s ease both}
+#out img{max-width:160px;border-radius:12px}
+.good{color:var(--accent)}.okay{color:#ffc15e}.bad{color:#ff7b72}.unknown{color:var(--mute)}
+.reveal{opacity:0;transform:translateY(30px);transition:opacity .7s,transform .7s}
+.reveal.show{opacity:1;transform:none}
+footer{color:var(--mute);font-size:.9rem;border-top:1px solid var(--line)}
+@keyframes scan{from{top:0}to{top:calc(100% - 3px)}}
+@keyframes rise{from{opacity:0;transform:translateY(20px)}}
+@keyframes shine{to{background-position:200%}}
+@media (prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav><div>OneScan</div><div><a href="#scan">Scan</a><a href="#goal">Our goal</a></div></nav>
+<header>
+  <div class="barcode" aria-hidden="true"></div>
+  <h1>Know what's <span>inside</span></h1>
+  <p class="lead">Scan a barcode and see what's healthy, what's not, and what you're really buying.</p>
+  <a class="cta" href="#scan">Start scanning</a>
+</header>
+<section id="scan">
+  <div class="card">
+    <h2>Scan a product</h2>
+    <button id="cam">Scan with camera</button>
+    <div id="reader"></div>
+    <form id="form">
+      <input id="code" inputmode="numeric" placeholder="or type a barcode" aria-label="Barcode">
+      <button>Look up</button>
+    </form>
+    <div id="out" aria-live="polite"></div>
+  </div>
+</section>
+<section id="goal" class="reveal">
+  <h2>Our goal</h2>
+  <p>To help people all around the world see what's healthy and unhealthy, with answers that are quick and easy to understand.</p>
+  <p class="mute">OneScan is an early project. Some products are still missing, and it will get better as we build it.</p>
+</section>
+<section class="reveal">
+  <h2>How it works</h2>
+  <div class="grid">
+    <div class="card"><h3>1. Scan</h3><p class="mute">Use your camera or type the barcode.</p></div>
+    <div class="card"><h3>2. Understand</h3><p class="mute">Food gets a rating. Skincare gets a check for common irritants.</p></div>
+    <div class="card"><h3>3. Missing?</h3><p class="mute">Photograph the ingredients label and we'll read the text.</p></div>
+  </div>
+</section>
+<section class="reveal">
+  <h2>What's next</h2>
+  <div class="grid">
+    <div class="card"><h3>Better choices</h3><p class="mute">Healthier alternatives to what you scanned.</p></div>
+    <div class="card"><h3>Price match</h3><p class="mute">Find the same thing for less.</p></div>
+    <div class="card"><h3>More products</h3><p class="mute">Devices and everyday items.</p></div>
+  </div>
+</section>
+<footer>Data: <a href="https://world.openfoodfacts.org">Open Food Facts</a> family (ODbL). Crowdsourced, can be wrong or incomplete. Always check the pack for allergens. Not medical advice.</footer>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const out = $('out');
+let latest = 0;
+
+function add(tag, text, cls) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (cls) el.className = cls;
+  out.appendChild(el);
+  return el;
+}
+
+function verdict(grade) {
+  if (grade === 'a' || grade === 'b') return ['GOOD', 'good'];
+  if (grade === 'c') return ['OKAY', 'okay'];
+  if (grade === 'd' || grade === 'e') return ['BAD', 'bad'];
+  return ['NOT ENOUGH DATA', 'unknown'];
+}
+
+const tags = list => (list || []).map(t => t.replace(/^\w+:/, '')).join(', ');
+
+async function lookup(code) {
+  const id = ++latest;
+  out.textContent = 'Looking up…';
+  if (!/^\d{8,14}$/.test(code)) { out.textContent = 'Enter an 8 to 14 digit barcode.'; return; }
+  const fields = 'product_name,brands,image_front_small_url,nutriscore_grade,nova_group,ingredients_text,allergens_tags,additives_tags,product_type';
+  let data;
+  try {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v3/product/${code}.json?product_type=all&fields=${fields}`);
+    if (!res.ok && res.status !== 404) throw new Error(res.status);
+    data = await res.json();
+  } catch {
+    if (id === latest) out.textContent = 'Lookup failed. Check your connection and try again.';
+    return;
+  }
+  if (id !== latest) return;
+  out.textContent = '';
+  const p = data.product;
+  if (!p) { add('p', 'Product not in the database yet.'); askIngredients(); return; }
+  add('h2', p.product_name || 'Unnamed product');
+  add('p', p.brands || '');
+  if (p.image_front_small_url) add('img', '').src = p.image_front_small_url;
+  const type = p.product_type || 'food';
+  if (type === 'food') showFood(p);
+  else if (type === 'beauty') showBeauty(p);
+  else {
+    add('h2', 'NO RATING', 'unknown');
+    add('p', 'This is not a food or cosmetic, so there is nothing to rate yet.');
+  }
+}
+
+function askIngredients() {
+  add('p', 'Skincare product? Paste its ingredients list to check it.');
+  const pick = add('input', '');
+  pick.type = 'file';
+  pick.accept = 'image/*';
+  pick.setAttribute('aria-label', 'Photo of the ingredients label');
+  const status = add('p', 'Add a photo of the label, or paste the text below.', 'mute');
+  pick.onchange = () => readLabel(pick.files[0], box, status);
+  const box = add('textarea', '');
+  box.rows = 6;
+  box.style.width = '100%';
+  box.setAttribute('aria-label', 'Ingredients');
+  add('button', 'Check ingredients').onclick = () => {
+    const text = box.value.trim();
+    if (!text) return;
+    out.textContent = '';
+    showBeauty({ ingredients_text: text });
+  };
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = src;
+    el.onload = resolve;
+    el.onerror = reject;
+    document.head.appendChild(el);
+  });
+}
+
+async function readLabel(file, box, status) {
+  if (!file) return;
+  status.textContent = 'Reading the label… this can take a minute the first time.';
+  try {
+    if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+    const { data } = await window.Tesseract.recognize(file, 'eng');
+    box.value = data.text.trim();
+    status.textContent = box.value ? 'Check the text matches the label, fix any mistakes, then press Check.' : 'No text found. Try a closer, sharper photo.';
+  } catch {
+    status.textContent = 'Could not read the photo. Paste the text instead.';
+  }
+}
+
+function showFood(p) {
+  const [label, cls] = verdict(p.nutriscore_grade);
+  add('h2', label, cls);
+  if (cls !== 'unknown') add('p', 'Nutri-Score ' + p.nutriscore_grade.toUpperCase());
+  if (p.nova_group) add('p', `Processing level (NOVA): ${p.nova_group} of 4`);
+  add('h3', 'Ingredients');
+  add('p', p.ingredients_text || 'Not listed');
+  add('h3', 'Allergens');
+  add('p', tags(p.allergens_tags) || 'None recorded (this does NOT mean allergen free)');
+  add('h3', 'Additives');
+  add('p', tags(p.additives_tags) || 'None recorded');
+}
+
+const WATCH = [
+  [/parfum|fragrance/i, 'Fragrance: can irritate sensitive skin'],
+  [/alcohol denat/i, 'Denatured alcohol: can be drying'],
+  [/methylisothiazolinone/i, 'Methylisothiazolinone: a known cause of skin allergy']
+];
+
+function showBeauty(p) {
+  add('h2', 'SKIN CHECK', 'unknown');
+  const text = p.ingredients_text || '';
+  if (!text) add('p', 'No ingredients listed, so nothing could be checked.');
+  else {
+    const hits = WATCH.filter(([re]) => re.test(text));
+    hits.forEach(([, note]) => add('p', note, 'okay'));
+    if (!hits.length) add('p', 'None of our 3 watch-outs found. This does not mean it suits your skin.');
+  }
+  add('h3', 'Ingredients');
+  add('p', text || 'Not listed');
+}
+
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver(items => items.forEach(i => i.isIntersecting && i.target.classList.add('show')));
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+} else {
+  document.querySelectorAll?.('.reveal').forEach(el => el.classList.add('show'));
+}
+
+$('form').onsubmit = e => { e.preventDefault(); lookup($('code').value.trim()); };
+
+$('cam').onclick = async () => {
+  if (!window.Html5Qrcode) { out.textContent = 'Scanner did not load. Type the barcode instead.'; return; }
+  $('cam').disabled = true;
+  const scanner = new Html5Qrcode('reader');
+  let done = false;
+  try {
+    await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 160 } }, async text => {
+      if (done) return;
+      done = true;
+      await scanner.stop();
+      $('cam').disabled = false;
+      $('code').value = text;
+      lookup(text);
+    });
+  } catch {
+    $('cam').disabled = false;
+    out.textContent = 'Camera unavailable. Allow camera access, or type the barcode.';
+  }
+};
+</script>
+</body>
+</html>
